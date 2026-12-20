@@ -283,50 +283,67 @@ class _EmberScreenState extends State<EmberScreen>
       backgroundColor: const Color(0xFF0A0208),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Column(
             children: [
-              const Spacer(flex: 2),
-
-              // Creature + Speech Bubble side by side
-              SizedBox(
-                height: 230,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 150,
-                      height: 225,
-                      child: FittedBox(
-                        fit: BoxFit.contain,
-                        child: EmberFace(engine: _engine, time: _time),
-                      ),
-                    ),
-                    if (_voiceVisible && _voiceText.isNotEmpty) ...[
-                      const SizedBox(width: 12),
+              // Creature + Speech Bubble (flexes when keyboard opens)
+              Expanded(
+                flex: 6,
+                child: Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
                       Flexible(
-                        child: _SpeechBubble(text: _voiceText),
+                        flex: 3,
+                        child: FittedBox(
+                          fit: BoxFit.contain,
+                          child: SizedBox(
+                            width: 150,
+                            height: 225,
+                            child: EmberFace(engine: _engine, time: _time),
+                          ),
+                        ),
                       ),
+                      if (_voiceVisible && _voiceText.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        Flexible(
+                          flex: 4,
+                          child: _SpeechBubble(text: _voiceText),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
 
-              const Spacer(flex: 3),
+              const SizedBox(height: 8),
 
               // HUD
               Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _Meter(label: 'energy', value: energyVal, color: const Color(0xFF80FFE0)),
-                  const SizedBox(height: 12),
-                  _Meter(label: 'warmth', value: warmthVal, color: const Color(0xFFFFB060)),
-                  const SizedBox(height: 12),
-                  _Meter(label: 'mood', value: moodVal, color: const Color(0xFFC0A0FF)),
+                  _Meter(
+                    label: 'energy',
+                    value: energyVal,
+                    color: const Color(0xFF80FFE0),
+                  ),
+                  const SizedBox(height: 10),
+                  _Meter(
+                    label: 'warmth',
+                    value: warmthVal,
+                    color: const Color(0xFFFFB060),
+                  ),
+                  const SizedBox(height: 10),
+                  _Meter(
+                    label: 'mood',
+                    value: moodVal,
+                    color: const Color(0xFFC0A0FF),
+                  ),
                 ],
               ),
 
-              const Spacer(flex: 3),
+              const Spacer(flex: 2),
 
               // Actions
               Row(
@@ -339,7 +356,7 @@ class _EmberScreenState extends State<EmberScreen>
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // Input
               Container(
@@ -365,7 +382,7 @@ class _EmberScreenState extends State<EmberScreen>
                     ),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 14),
+                    contentPadding: EdgeInsets.symmetric(vertical: 12),
                   ),
                   onSubmitted: (val) {
                     _handleUserText(val.trim());
@@ -373,8 +390,6 @@ class _EmberScreenState extends State<EmberScreen>
                   },
                 ),
               ),
-
-              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -464,15 +479,20 @@ class _Meter extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              color: Color(0xFF7A6878),
-              fontSize: 14,
-              letterSpacing: 0.8,
-              fontFamily: 'monospace',
+          width: 84,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                color: Color(0xFF7A6878),
+                fontSize: 14,
+                letterSpacing: 0.8,
+                fontFamily: 'monospace',
+              ),
             ),
           ),
         ),
