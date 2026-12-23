@@ -2,274 +2,269 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'feelings.dart';
 
-class EmberFace extends StatelessWidget {
+class EmberFace extends StatefulWidget {
   final EmberEngine engine;
   final double time;
+  const EmberFace({super.key, required this.engine, required this.time});
 
-  const EmberFace({
-    super.key,
-    required this.engine,
-    required this.time,
-  });
+  @override
+  State<EmberFace> createState() => _EmberFaceState();
+}
+
+class _EmberFaceState extends State<EmberFace>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  // Breathing pulse — subtle gentle glow
+  double _breath() => 0.92 + _anim.value * 0.08;
+
+  // Pick gradient based on mood + warmth
+  List<Color> _gradient() {
+    final t = widget.engine.warmth;
+    final mood = widget.engine.mood;
+    final isDead = widget.engine.isDead;
+
+    if (isDead) return [const Color(0xFF2A2030), const Color(0xFF1A1520)];
+
+    if (mood == 'terrified' || mood == 'anxious') {
+      return [const Color(0xFFFF6060), const Color(0xFFFF9060)];
+    }
+    if (mood == 'overheated') {
+      return [const Color(0xFFFF4040), const Color(0xFFFF8020)];
+    }
+    if (mood == 'playful') {
+      return [const Color(0xFFFFB020), const Color(0xFFFFFF60)];
+    }
+    if (mood == 'sad' || mood == 'sleepy') {
+      return [const Color(0xFF605080), const Color(0xFF9080B0)];
+    }
+    // Cooled/soothed — violet-teal
+    if (t < 0.35) {
+      return [const Color(0xFF504080), const Color(0xFF80B0B0)];
+    }
+    // Warm — gold/orange
+    if (t > 0.65) {
+      return [const Color(0xFFFF8020), const Color(0xFFFFD040)];
+    }
+    // Balanced — gentle amber
+    return [const Color(0xFFFF9040), const Color(0xFFFFC060)];
+  }
+
+  // Eye shape based on mood
+  Widget _eyes() {
+    final mood = widget.engine.mood;
+    final isDead = widget.engine.isDead;
+    final eyeColor = isDead ? const Color(0xFF504858) : Colors.black87;
+
+    if (isDead) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [_dot(eyeColor, 3), const SizedBox(width: 14), _dot(eyeColor, 3)],
+      );
+    }
+
+    switch (mood) {
+      case 'sleepy':
+        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _line(eyeColor, width: 10, height: 2),
+          const SizedBox(width: 14),
+          _line(eyeColor, width: 10, height: 2),
+        ]);
+      case 'terrified':
+        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _circle(eyeColor, 6),
+          const SizedBox(width: 14),
+          _circle(eyeColor, 6),
+        ]);
+      case 'playful':
+        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _wink(eyeColor),
+          const SizedBox(width: 14),
+          _circle(eyeColor, 4),
+        ]);
+      case 'anxious':
+        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _circle(eyeColor, 4),
+          const SizedBox(width: 14),
+          _circle(eyeColor, 4),
+        ]);
+      default:
+        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _circle(eyeColor, 4),
+          const SizedBox(width: 14),
+          _circle(eyeColor, 4),
+        ]);
+    }
+  }
+
+  Widget _dot(Color c, double s) => Container(width: s, height: s, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+  Widget _circle(Color c, double s) => Container(width: s, height: s, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+  Widget _line(Color c, {required double width, required double height}) => Container(width: width, height: height, color: c);
+  Widget _wink(Color c) => SizedBox(width: 8, height: 4, child: CustomPaint(painter: _WinkPainter(c)));
 
   @override
   Widget build(BuildContext context) {
-    final s = engine;
-    final opacity = s.isDead ? 0.2 : (s.energy < 0.1 ? 0.3 : 1.0);
+    final breath = _breath();
+    final gradient = _gradient();
+    final flicker = sin(widget.time * 1.5) * 0.02 + 1.0;
 
-    double brightness = s.isDead ? 0.1 : (0.6 + s.energy * 0.4);
-    if (s.mood == "terrified") brightness *= 0.5;
-    brightness += s.tapRhythm * 0.2;
-
-    final matrix = _buildMatrix(s, brightness);
-
-    return Opacity(
-      opacity: opacity,
-      child: ColorFiltered(
-        colorFilter: ColorFilter.matrix(matrix),
+    return ScaleTransition(
+      scale: _anim.drive(Tween<double>(begin: 0.97, end: 1.03).chain(CurveTween(curve: Curves.easeInOut))),
+      child: Transform.scale(
+        scale: breath * flicker,
         child: CustomPaint(
-          painter: _FlamePainter(engine: s, time: time),
-          size: const Size(200, 300),
+          painter: _FlamePainter(gradient: gradient),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 45),
+              _eyes(),
+              const SizedBox(height: 8),
+              _mouth(),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  List<double> _buildMatrix(EmberEngine s, double brightness) {
-    if (s.isDead) {
-      return const [
-        0.33, 0.33, 0.33, 0, 0,
-        0.33, 0.33, 0.33, 0, 0,
-        0.33, 0.33, 0.33, 0, 0,
-        0, 0, 0, 1, 0,
-      ];
-    }
+  Widget _mouth() {
+    final mood = widget.engine.mood;
+    final isDead = widget.engine.isDead;
+    final mouthColor = isDead ? const Color(0xFF504858) : Colors.black54;
 
-    final sat = 1.0 + s.temperature * 0.25;
-    final invSat = 1.0 - sat;
+    if (isDead) return const SizedBox.shrink();
 
-    final r = (invSat * 0.213 + sat) * brightness;
-    final g = (invSat * 0.715 + sat) * brightness;
-    final b = (invSat * 0.072 + sat) * brightness;
-
-    return [
-      r, 0, 0, 0, 0,
-      0, g, 0, 0, 0,
-      0, 0, b, 0, 0,
-      0, 0, 0, 1, 0,
-    ];
+    return SizedBox(
+      width: 24,
+      height: 10,
+      child: CustomPaint(
+        painter: _MouthPainter(mood: mood, color: mouthColor),
+      ),
+    );
   }
 }
 
 class _FlamePainter extends CustomPainter {
-  final EmberEngine engine;
-  final double time;
-
-  _FlamePainter({required this.engine, required this.time});
-
-  Color _lerpColor(Color a, Color b, double t) =>
-      Color.lerp(a, b, t.clamp(0.0, 1.0))!;
+  final List<Color> gradient;
+  _FlamePainter({required this.gradient});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = engine;
-    final scaleX = size.width / 100.0;
-    final scaleY = size.height / 150.0;
+    final w = size.width, h = size.height;
+    final center = Offset(w / 2, h * 0.55);
+    final rect = Rect.fromLTWH(0, 0, w, h);
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: gradient,
+      ).createShader(rect);
 
-    double sX = (0.8 + s.warmth * 0.2) * s.growthBaseScale;
-    double sY = (0.6 + s.energy * 0.4) * s.growthBaseScale;
-    double droop = s.energy < 0.3 ? 10.0 : 0.0;
-    double jitterX = 0.0;
-    double jitterY = 0.0;
+    final path = Path();
+    path.moveTo(w * 0.5, 0);
+    path.cubicTo(w * 0.75, h * 0.20, w * 0.90, h * 0.55, w * 0.80, h * 0.80);
+    path.cubicTo(w * 0.70, h * 0.95, w * 0.30, h * 0.95, w * 0.20, h * 0.80);
+    path.cubicTo(w * 0.10, h * 0.55, w * 0.25, h * 0.20, w * 0.5, 0);
+    path.close();
 
-    if (s.mood == "anxious" ||
-        s.mood == "overheated" ||
-        s.mood == "terrified") {
-      jitterX = (sin(time * 25) * 4) * (1 + s.tapRhythm);
-      sX *= 0.8;
-    }
-    if (s.mood == "overheated") sY *= 1.2;
-    if (s.mood == "sleepy") {
-      sY *= 0.8;
-      droop = 15.0;
-    }
-    if (s.mood == "terrified") {
-      sY *= 0.6;
-      sX *= 0.6;
-      droop = 20.0;
-    }
+    final glowPaint = Paint()
+      ..color = gradient.last.withOpacity(0.15)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22);
+    canvas.drawPath(path.shift(const Offset(0, 2)), glowPaint);
+    canvas.drawPath(path, paint);
 
-    // Relief sigh animation
-    if (s.reliefTimer > 0) {
-      double p = 1.0 - (s.reliefTimer / 2.0);
-      if (p < 0.3) {
-        double deflate = 1.0 - (p / 0.3) * 0.15;
-        sX *= deflate;
-        sY *= deflate;
-        droop += (p / 0.3) * 10.0;
-      } else {
-        double recover = (p - 0.3) / 0.7;
-        double val = 0.85 + recover * 0.15;
-        sX *= val;
-        sY *= val;
-        droop += (1.0 - recover) * 10.0;
-      }
-    }
-
-    if (s.glitchTimer > 0) {
-      jitterX += sin(time * 90) * 3.0;
-      jitterY += cos(time * 80) * 2.0;
-    }
-
-    final breath = 1.0 + sin(time * 2.0) * 0.02;
-
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(sX * breath, sY * breath);
-    canvas.translate(jitterX - 50.0, droop + jitterY - 75.0);
-    canvas.scale(scaleX, scaleY);
-
-    final flamePath = Path()
-      ..moveTo(50, 145)
-      ..cubicTo(15, 145, 5, 110, 20, 75)
-      ..cubicTo(30, 50, 45, 40, 50, 10)
-      ..cubicTo(55, 30, 60, 20, 70, 40)
-      ..cubicTo(85, 65, 90, 110, 50, 145)
-      ..close();
-
-    // Temperature palette: 0 = cold blue flame, 0.5 = classic fire, 1 = hot red/white
-    const coldCore = Color(0xFFE8F9FF);
-    const coldMid = Color(0xFF64B5F6);
-    const coldOuter = Color(0xFF1E88E5);
-    const coldTip = Color(0xFF0D47A1);
-
-    const warmCore = Color(0xFFFFFFFF);
-    const warmMid = Color(0xFFFFCC00);
-    const warmOuter = Color(0xFFFF4500);
-    const warmTip = Color(0xFFD91C5C);
-
-    const hotCore = Color(0xFFFFFFFF);
-    const hotMid = Color(0xFFFFF59D);
-    const hotOuter = Color(0xFFFF1744);
-    const hotTip = Color(0xFFB71C1C);
-
-    Color cCore, cMid, cOuter, cTip;
-    if (s.temperature < 0.5) {
-      final t = s.temperature / 0.5;
-      cCore = _lerpColor(coldCore, warmCore, t);
-      cMid = _lerpColor(coldMid, warmMid, t);
-      cOuter = _lerpColor(coldOuter, warmOuter, t);
-      cTip = _lerpColor(coldTip, warmTip, t);
-    } else {
-      final t = (s.temperature - 0.5) / 0.5;
-      cCore = _lerpColor(warmCore, hotCore, t);
-      cMid = _lerpColor(warmMid, hotMid, t);
-      cOuter = _lerpColor(warmOuter, hotOuter, t);
-      cTip = _lerpColor(warmTip, hotTip, t);
-    }
-
-    final rect = const Rect.fromLTWH(0, 0, 100, 150);
-    final gradient = RadialGradient(
-      center: const Alignment(0.0, 0.6),
-      radius: 0.8,
-      colors: [cCore, cMid, cOuter, cTip],
-      stops: const [0.0, 0.3, 0.6, 1.0],
-    );
-
-    final bodyPaint = Paint()..shader = gradient.createShader(rect);
-
-    if (s.isDead) {
-      bodyPaint.shader = null;
-      bodyPaint.color = const Color(0xFF222222);
-    }
-
-    canvas.drawPath(flamePath, bodyPaint);
-
-    final faceColor = Paint()
-      ..color = const Color(0xFF1A0D00)
-      ..style = PaintingStyle.fill;
-
-    if (!s.isDead) {
-      double eyeScale = 1.0;
-      if (s.mood == "sad" || s.mood == "sleepy") eyeScale = 0.6;
-      if (s.mood == "playful") eyeScale = 1.2;
-      if (s.mood == "anxious" ||
-          s.mood == "overheated" ||
-          s.mood == "terrified") {
-        eyeScale = 1.5;
-      }
-
-      double eyeScaleY = eyeScale;
-      if (s.isBlinking && s.mood != "terrified") {
-        eyeScaleY = 0.1;
-      }
-
-      _drawOvalEye(canvas, 38, 95, 4 * eyeScale, 4 * eyeScaleY, faceColor);
-      _drawOvalEye(canvas, 62, 95, 4 * eyeScale, 4 * eyeScaleY, faceColor);
-
-      final mouthPaint = Paint()
-        ..color = const Color(0xFF1A0D00)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0
-        ..strokeCap = StrokeCap.round;
-
-      final mouthPath = Path();
-      if (s.mood == "playful") {
-        mouthPath
-          ..moveTo(38, 108)
-          ..quadraticBezierTo(50, 128, 62, 108);
-      } else if (s.mood == "sad") {
-        mouthPath
-          ..moveTo(42, 114)
-          ..quadraticBezierTo(50, 105, 58, 114);
-      } else if (s.mood == "terrified") {
-        mouthPath
-          ..moveTo(42, 115)
-          ..quadraticBezierTo(50, 115, 58, 115);
-      } else if (s.mood == "anxious") {
-        mouthPath
-          ..moveTo(45, 112)
-          ..quadraticBezierTo(50, 108, 55, 112);
-      } else if (s.mood == "overheated") {
-        mouthPath
-          ..moveTo(40, 115)
-          ..quadraticBezierTo(50, 100, 60, 115);
-      } else if (s.mood == "sleepy") {
-        mouthPath
-          ..moveTo(45, 112)
-          ..quadraticBezierTo(50, 115, 55, 112);
-      } else {
-        mouthPath
-          ..moveTo(42, 110)
-          ..quadraticBezierTo(50, 112, 58, 110);
-      }
-
-      canvas.drawPath(mouthPath, mouthPaint);
-    } else {
-      final deadMouth = Paint()
-        ..color = const Color(0xFF111111)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0
-        ..strokeCap = StrokeCap.round;
-      final p = Path()
-        ..moveTo(45, 115)
-        ..quadraticBezierTo(50, 115, 55, 115);
-      canvas.drawPath(p, deadMouth);
-    }
-
-    canvas.restore();
-  }
-
-  void _drawOvalEye(
-      Canvas canvas, double cx, double cy, double rx, double ry, Paint paint) {
-    final rect = Rect.fromCenter(
-      center: Offset(cx, cy),
-      width: rx * 2,
-      height: ry * 2,
-    );
-    canvas.drawOval(rect, paint);
+    // Inner highlight
+    final highlightPaint = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0, 0.4),
+        radius: 0.45,
+        colors: [gradient.last.withOpacity(0.55), Colors.transparent],
+      ).createShader(rect);
+    canvas.drawPath(path, highlightPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _FlamePainter oldDelegate) => true;
+  bool shouldRepaint(_) => true;
+}
+
+class _MouthPainter extends CustomPainter {
+  final String mood;
+  final Color color;
+  _MouthPainter({required this.mood, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path();
+    final y = size.height / 2;
+
+    switch (mood) {
+      case 'playful':
+      case 'happy':
+        path.moveTo(0, y + 2);
+        path.quadraticBezierTo(size.width / 2, y + 6, size.width, y + 2);
+        break;
+      case 'sad':
+        path.moveTo(0, y - 2);
+        path.quadraticBezierTo(size.width / 2, y + 2, size.width, y - 2);
+        break;
+      case 'sleepy':
+        path.moveTo(6, y);
+        path.quadraticBezierTo(size.width / 2, y + 2, size.width - 6, y);
+        break;
+      case 'terrified':
+        path.addOval(Rect.fromLTWH(8, y - 2, 8, 4));
+        paint.style = PaintingStyle.fill;
+        break;
+      default:
+        path.moveTo(4, y);
+        path.lineTo(size.width - 4, y);
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_) => true;
+}
+
+class _WinkPainter extends CustomPainter {
+  final Color color;
+  _WinkPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    final path = Path();
+    path.moveTo(0, size.height);
+    path.quadraticBezierTo(size.width / 2, 0, size.width, size.height);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_) => false;
 }
