@@ -105,32 +105,26 @@ class _EmberFaceState extends State<EmberFace> {
   Widget build(BuildContext context) {
     final e = widget.engine;
 
-    // Breath: slower and shallower when tired, faster when energetic.
     final breathRate = (0.8 + e.energy * 0.9).clamp(0.5, 1.8);
     final breathAmp = 0.02 + e.energy * 0.045;
     final breath = 1.0 + sin(widget.time * breathRate * 2.0) * breathAmp;
 
-    // Flicker: sharp when glitching.
     final flickerAmp = e.glitchTimer > 0 ? 0.09 : 0.018;
     final flicker = 1.0 + sin(widget.time * 13.0) * flickerAmp;
 
-    // Touch glow: she swells slightly when noticed.
     final glowScale = 1.0 + widget.touchGlow * 0.07;
     final totalScale = breath * flicker * glowScale;
 
-    // Flinch: shake when touched while holding a grudge.
     final flinchX = widget.touchFlinch > 0
         ? sin(widget.time * 42.0) * widget.touchFlinch * 4.0
         : 0.0;
 
-    // Lean: drift toward the touch when she trusts you.
     final leanX = widget.touchPos != null &&
             e.warmth > 0.55 &&
             widget.touchFlinch <= 0
         ? (widget.touchPos!.dx - 0.5) * 6.0
         : 0.0;
 
-    // Dim when hungry; husk when dead.
     final opacity =
         e.isDead ? 0.35 : (0.55 + e.energy * 0.45).clamp(0.55, 1.0);
 
