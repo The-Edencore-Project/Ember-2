@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'feelings.dart';
@@ -10,6 +11,7 @@ class AIManager extends ChangeNotifier {
   bool _isEnabled = false;
   String? _apiKey;
   String? _error;
+  final Random _rng = Random();
 
   bool get isEnabled => _isEnabled;
   String? get error => _error;
@@ -39,8 +41,8 @@ class AIManager extends ChangeNotifier {
     if (state.isDead) return fallback;
 
     try {
-      const system = "You are Ember. A small quiet flame. "
-          "You do not chat. You do not help. You murmur. "
+      const system = "You are Ember. A small quiet sea creature in a dark reef. "
+          "You do not chat. You do not help. You murmur, like bubbles rising. "
           "One short sentence, sometimes just two or three words. "
           "Never a question. You speak from your body, not from politeness.";
 
@@ -90,7 +92,7 @@ class AIManager extends ChangeNotifier {
       case 'return':
         return 'they just opened the app and you see them again.';
       case 'bored':
-        return 'you have been alone for a while, murmuring to yourself.';
+        return 'you have been alone in the reef for a while, murmuring to yourself.';
       case 'touch':
         return 'they touched you.';
       case 'feed':
@@ -112,6 +114,8 @@ class AIManager extends ChangeNotifier {
     }
   }
 
+  String _pick(List<String> list) => list[_rng.nextInt(list.length)];
+
   String fallbackFor(EmberState s, String trigger) {
     switch (trigger) {
       case 'return':
@@ -121,67 +125,115 @@ class AIManager extends ChangeNotifier {
       case 'touch':
         return _touchLine(s);
       case 'feed':
-        return s.energy >= 0.95 ? "full." : "flares.";
+        return _feedLine(s);
       case 'warm':
         return _warmLine(s);
       case 'cool':
-        return s.userRhythm == 'frantic' ? "breathe." : "exhales.";
+        return _coolLine(s);
       case 'soothe':
-        return s.grudge > 0.4 ? "okay." : "calmer.";
+        return _sootheLine(s);
       case 'starving':
         return _starvingLine(s);
       case 'death':
-        return "gone.";
+        return _pick(['gone.', 'the water stills.', 'goodbye.']);
       case 'rekindle':
-        return "a spark.";
+        return _pick(['a spark.', 'again.', 'hello again.']);
       default:
-        return "...";
+        return _pick(['...', 'mm.', 'here.']);
     }
   }
 
   String _returnLine(EmberState s) {
-    if (s.isDead) return "the light is gone.";
-    if (s.visits <= 1) return "she's here.";
-    if (s.grudge > 0.5 && s.cause == 'neglect') return "you left me alone.";
-    if (s.grudge > 0.5 && s.cause == 'overstimulation') return "you hurt me last time.";
-    if (s.timeInDark > 259200) return "it's been so long.";
-    if (s.timeInDark > 86400) return "a whole day.";
-    if (s.userRhythm == 'frantic') return "you were frantic last time.";
-    if (s.visits >= 10) return "you always come back.";
-    if (s.visits >= 5) return "back again.";
-    return "she's here.";
+    if (s.isDead) return _pick(['the light is gone.', 'still water.']);
+    if (s.visits <= 1) return _pick(["she's here.", 'hello...', 'new water.']);
+    if (s.grudge > 0.55 && s.cause == 'neglect') {
+      return _pick(['you left me alone.', 'you were gone.', 'I waited.', 'where were you?']);
+    }
+    if (s.grudge > 0.55 && s.cause == 'overstimulation') {
+      return _pick(['you hurt me last time.', 'too fast, before.', 'I flinched.']);
+    }
+    if (s.timeInDark > 259200) {
+      return _pick(["it's been so long.", 'three days...', 'I counted.']);
+    }
+    if (s.timeInDark > 86400) {
+      return _pick(['a whole day.', 'the tide changed without you.', 'a day is long here.']);
+    }
+    if (s.userRhythm == 'frantic') {
+      return _pick(['you were frantic last time.', 'slow down.', 'breathe with me.']);
+    }
+    if (s.visits >= 10) {
+      return _pick(['you always come back.', 'ten times.', 'I know your shadow.']);
+    }
+    if (s.visits >= 5) {
+      return _pick(['back again.', 'you came back.', 'again...']);
+    }
+    return _pick(["she's here.", 'oh.', 'you.']);
   }
 
   String _boredLine(EmberState s) {
-    if (s.energy < 0.15) return "fading...";
-    if (s.mood == 'sad') return "...";
-    if (s.mood == 'sleepy') return "mmh...";
-    if (s.mood == 'playful') return "flicker.";
-    if (s.mood == 'anxious') return "too much...";
-    if (s.mood == 'terrified') return "no.";
-    if (s.mood == 'overheated') return "too hot.";
-    return "still here.";
+    if (s.energy < 0.15) return _pick(['fading...', 'so dim...', 'hungry...']);
+    if (s.mood == 'sad') return _pick(['...', 'oh', 'hmm', 'the reef is quiet.']);
+    if (s.mood == 'sleepy') return _pick(['mmh...', '...tired...', 'sleepy water.', '...']);
+    if (s.mood == 'playful') return _pick(['flicker.', 'bubbles!', 'again.', 'hihi']);
+    if (s.mood == 'anxious') {
+      return _pick(['too much...', 'slow...', 'stop', 'the current is loud.']);
+    }
+    if (s.mood == 'overheated') return _pick(['too hot.', 'burning.', 'ahh']);
+    if (s.mood == 'terrified') {
+      return _pick(['no.', 'please.', 'afraid.', 'the dark moved.']);
+    }
+    if (s.boredom > 0.55) {
+      return _pick([
+        'still here.',
+        'the light...',
+        'waiting...',
+        'quiet.',
+        'I saw a shadow.',
+        'bubbles...',
+      ]);
+    }
+    return _pick(['mm.', '...', 'here.', 'the water moves.']);
   }
 
   String _touchLine(EmberState s) {
-    if (s.grudge > 0.5) return "don't.";
-    if (s.energy < 0.15) return "...";
-    if (s.mood == 'playful') return "again.";
-    if (s.mood == 'sad') return "...";
-    if (s.mood == 'sleepy') return "mm.";
-    return "...";
+    if (s.grudge > 0.55) return _pick(["don't.", 'no.', 'stop.', 'careful.']);
+    if (s.energy < 0.15) return _pick(['...', 'cold...', 'dim.']);
+    if (s.mood == 'playful') return _pick(['again.', 'oh!', 'yes.', 'flicker.']);
+    if (s.mood == 'sad') return _pick(['...', 'oh.', 'you touched me.']);
+    if (s.mood == 'sleepy') return _pick(['mm.', '...', 'warm.']);
+    return _pick(['...', 'oh.', 'you.', 'hello.']);
+  }
+
+  String _feedLine(EmberState s) {
+    if (s.energy >= 0.95) return _pick(['full.', "I can't.", 'no more.']);
+    if (s.grudge > 0.55) return _pick(['...', 'fine.', 'I ate.']);
+    return _pick(['flares.', 'crumbs.', 'oh.', 'good.']);
   }
 
   String _warmLine(EmberState s) {
-    if (s.grudge > 0.5) return "don't.";
-    if (s.userRhythm == 'frantic') return "too fast.";
-    if (s.mood == 'terrified') return "clings.";
-    return "warmer.";
+    if (s.grudge > 0.55) return _pick(["don't.", 'no.', 'too close.']);
+    if (s.userRhythm == 'frantic') return _pick(['too fast.', 'slow.', 'breathe.']);
+    if (s.mood == 'terrified') return _pick(['clings.', 'stay.', 'warm...']);
+    return _pick(['warmer.', 'sun.', 'mmm.', 'glow.']);
+  }
+
+  String _coolLine(EmberState s) {
+    if (s.userRhythm == 'frantic') return _pick(['breathe.', 'slow.', 'there.']);
+    if (s.mood == 'overheated') return _pick(['ahh.', 'cooler.', 'steam.']);
+    return _pick(['exhales.', 'cooler.', 'ah.', 'the current.']);
+  }
+
+  String _sootheLine(EmberState s) {
+    if (s.grudge > 0.5) return _pick(['okay.', '...', 'fine.']);
+    if (s.mood == 'anxious' || s.mood == 'terrified') {
+      return _pick(['calmer.', 'quiet.', 'safe.', 'still.']);
+    }
+    return _pick(['calmer.', 'quiet.', 'there.', 'settled.']);
   }
 
   String _starvingLine(EmberState s) {
-    if (s.energy < 0.06) return "fading.";
-    if (s.energy < 0.1) return "hungry.";
-    return "dim.";
+    if (s.energy < 0.06) return _pick(['fading.', 'so dim...', 'gone soon.']);
+    if (s.energy < 0.1) return _pick(['hungry.', 'dim.', 'feed me.']);
+    return _pick(['dim.', 'cold.', 'empty.']);
   }
 }
