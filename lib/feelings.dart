@@ -24,6 +24,10 @@ class EmberEngine {
   double boredom = 0.0;
   double reliefTimer = 0.0;
 
+  // Transient body language (not persisted)
+  double touchGlow = 0.0;
+  double touchFlinch = 0.0;
+
   // Finitude & glitches
   bool isDead = false;
   double starvationTime = 0.0;
@@ -78,8 +82,14 @@ class EmberEngine {
         memoryUserRhythm = prefs.getString("memoryUserRhythm") ?? memoryUserRhythm;
 
         applyOfflineDecay();
+      } else {
+        visits = 1;
       }
-    } catch (_) {}
+    } catch (_) {
+      visits = 1;
+    }
+    touchGlow = 0.0;
+    touchFlinch = 0.0;
   }
 
   Future<void> save() async {
@@ -141,6 +151,10 @@ class EmberEngine {
   }
 
   void tick(double dt) {
+    // Transient body language always decays
+    touchGlow = clampD(touchGlow - dt * 0.8, 0.0, 1.0);
+    touchFlinch = clampD(touchFlinch - dt * 2.5, 0.0, 1.0);
+
     if (isDead) return;
 
     final hour = DateTime.now().hour;
@@ -244,6 +258,22 @@ class EmberEngine {
       memoryUserRhythm = "calm";
     }
     boredom = 0.0;
+  }
+
+  /// Light, presence-only touch. No resource given, just "I see you."
+  /// Sometimes she flinches; sometimes she warms a little.
+  void presence() {
+    if (isDead) return;
+    registerTap();
+    if (memoryGrudge > 0.5 && _rng.nextDouble() < 0.35) {
+      touchFlinch = 1.0;
+      overstimulation = clampD(overstimulation + 0.06, 0.0, 1.0);
+    } else {
+      touchGlow = clampD(touchGlow + 0.55, 0.0, 1.0);
+      if (memoryGrudge < 0.2 && warmth < 0.6) {
+        warmth = clampD(warmth + 0.02, 0.0, 1.0);
+      }
+    }
   }
 
   bool rekindle() {
