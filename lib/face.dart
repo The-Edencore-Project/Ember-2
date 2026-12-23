@@ -5,63 +5,40 @@ import 'feelings.dart';
 class EmberFace extends StatefulWidget {
   final EmberEngine engine;
   final double time;
-  const EmberFace({super.key, required this.engine, required this.time});
+  final double touchGlow;
+  final double touchFlinch;
+  final Offset? touchPos;
+  const EmberFace({
+    super.key,
+    required this.engine,
+    required this.time,
+    this.touchGlow = 0,
+    this.touchFlinch = 0,
+    this.touchPos,
+  });
 
   @override
   State<EmberFace> createState() => _EmberFaceState();
 }
 
-class _EmberFaceState extends State<EmberFace>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  double _breath() => 0.92 + _anim.value * 0.08;
-
+class _EmberFaceState extends State<EmberFace> {
   List<Color> _gradient() {
     final t = widget.engine.warmth;
     final mood = widget.engine.mood;
-    final isDead = widget.engine.isDead;
-
-    if (isDead) return [const Color(0xFF2A2030), const Color(0xFF1A1520)];
-    if (mood == 'terrified' || mood == 'anxious') {
-      return [const Color(0xFFFF6060), const Color(0xFFFF9060)];
-    }
-    if (mood == 'overheated') {
-      return [const Color(0xFFFF4040), const Color(0xFFFF8020)];
-    }
-    if (mood == 'playful') {
-      return [const Color(0xFFFFB020), const Color(0xFFFFFF60)];
-    }
-    if (mood == 'sad' || mood == 'sleepy') {
-      return [const Color(0xFF605080), const Color(0xFF9080B0)];
-    }
-    if (t < 0.35) {
-      return [const Color(0xFF504080), const Color(0xFF80B0B0)];
-    }
-    if (t > 0.65) {
-      return [const Color(0xFFFF8020), const Color(0xFFFFD040)];
-    }
+    if (widget.engine.isDead) return [const Color(0xFF2A2030), const Color(0xFF1A1520)];
+    if (mood == 'terrified' || mood == 'anxious') return [const Color(0xFFFF6060), const Color(0xFFFF9060)];
+    if (mood == 'overheated') return [const Color(0xFFFF4040), const Color(0xFFFF8020)];
+    if (mood == 'playful') return [const Color(0xFFFFB020), const Color(0xFFFFFF60)];
+    if (mood == 'sad' || mood == 'sleepy') return [const Color(0xFF605080), const Color(0xFF9080B0)];
+    if (t < 0.35) return [const Color(0xFF504080), const Color(0xFF80B0B0)];
+    if (t > 0.65) return [const Color(0xFFFF8020), const Color(0xFFFFD040)];
     return [const Color(0xFFFF9040), const Color(0xFFFFC060)];
   }
 
   Widget _eyes() {
-    final mood = widget.engine.mood;
-    final isDead = widget.engine.isDead;
+    final e = widget.engine;
+    final mood = e.mood;
+    final isDead = e.isDead;
     final eyeColor = isDead ? const Color(0xFF504858) : Colors.black87;
 
     if (isDead) {
@@ -90,12 +67,6 @@ class _EmberFaceState extends State<EmberFace>
           const SizedBox(width: 14),
           _circle(eyeColor, 4),
         ]);
-      case 'anxious':
-        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _circle(eyeColor, 4),
-          const SizedBox(width: 14),
-          _circle(eyeColor, 4),
-        ]);
       default:
         return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _circle(eyeColor, 4),
@@ -105,47 +76,83 @@ class _EmberFaceState extends State<EmberFace>
     }
   }
 
-  Widget _dot(Color c, double s) => Container(width: s, height: s, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
-  Widget _circle(Color c, double s) => Container(width: s, height: s, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
-  Widget _line(Color c, {required double width, required double height}) => Container(width: width, height: height, color: c);
-  Widget _wink(Color c) => SizedBox(width: 8, height: 4, child: CustomPaint(painter: _WinkPainter(c)));
-
-  @override
-  Widget build(BuildContext context) {
-    final breath = _breath();
-    final gradient = _gradient();
-    final flicker = sin(widget.time * 1.5) * 0.02 + 1.0;
-
-    return ScaleTransition(
-      scale: _anim.drive(Tween<double>(begin: 0.97, end: 1.03).chain(CurveTween(curve: Curves.easeInOut))),
-      child: Transform.scale(
-        scale: breath * flicker,
-        child: CustomPaint(
-          painter: _FlamePainter(gradient: gradient),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const SizedBox(height: 45),
-              _eyes(),
-              const SizedBox(height: 8),
-              _mouth(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _dot(Color c, double s) => Container(
+      width: s,
+      height: s,
+      decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+  Widget _circle(Color c, double s) => Container(
+      width: s,
+      height: s,
+      decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+  Widget _line(Color c, {required double width, required double height}) =>
+      Container(width: width, height: height, color: c);
+  Widget _wink(Color c) =>
+      SizedBox(width: 8, height: 4, child: CustomPaint(painter: _WinkPainter(c)));
 
   Widget _mouth() {
     final mood = widget.engine.mood;
-    final isDead = widget.engine.isDead;
-    final mouthColor = isDead ? const Color(0xFF504858) : Colors.black54;
-    if (isDead) return const SizedBox.shrink();
+    if (widget.engine.isDead) return const SizedBox.shrink();
     return SizedBox(
       width: 24,
       height: 10,
       child: CustomPaint(
-        painter: _MouthPainter(mood: mood, color: mouthColor),
+        painter: _MouthPainter(mood: mood, color: Colors.black54),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.engine;
+
+    // Breath: slower and shallower when tired, faster when energetic.
+    final breathRate = (0.8 + e.energy * 0.9).clamp(0.5, 1.8);
+    final breathAmp = 0.02 + e.energy * 0.045;
+    final breath = 1.0 + sin(widget.time * breathRate * 2.0) * breathAmp;
+
+    // Flicker: sharp when glitching.
+    final flickerAmp = e.glitchTimer > 0 ? 0.09 : 0.018;
+    final flicker = 1.0 + sin(widget.time * 13.0) * flickerAmp;
+
+    // Touch glow: she swells slightly when noticed.
+    final glowScale = 1.0 + widget.touchGlow * 0.07;
+    final totalScale = breath * flicker * glowScale;
+
+    // Flinch: shake when touched while holding a grudge.
+    final flinchX = widget.touchFlinch > 0
+        ? sin(widget.time * 42.0) * widget.touchFlinch * 4.0
+        : 0.0;
+
+    // Lean: drift toward the touch when she trusts you.
+    final leanX = widget.touchPos != null &&
+            e.warmth > 0.55 &&
+            widget.touchFlinch <= 0
+        ? (widget.touchPos!.dx - 0.5) * 6.0
+        : 0.0;
+
+    // Dim when hungry; husk when dead.
+    final opacity =
+        e.isDead ? 0.35 : (0.55 + e.energy * 0.45).clamp(0.55, 1.0);
+
+    return Opacity(
+      opacity: opacity,
+      child: Transform.translate(
+        offset: Offset(flinchX + leanX, 0),
+        child: Transform.scale(
+          scale: totalScale,
+          child: CustomPaint(
+            painter: _FlamePainter(gradient: _gradient()),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 45),
+                _eyes(),
+                const SizedBox(height: 8),
+                _mouth(),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -259,4 +266,3 @@ class _WinkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_) => false;
 }
-
