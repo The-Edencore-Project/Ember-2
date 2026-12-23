@@ -3,11 +3,19 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:battery_plus/battery_plus.dart';
+import 'package:provider/provider.dart';
 import 'feelings.dart';
 import 'face.dart';
 import 'ui_components.dart';
+import 'ai_manager.dart';
+import 'ai_download_button.dart';
 
-void main() => runApp(const EmberApp());
+void main() => runApp(
+  ChangeNotifierProvider(
+    create: (_) => AIManager(),
+    child: const EmberApp(),
+  ),
+);
 
 class EmberApp extends StatelessWidget {
   const EmberApp({super.key});
@@ -147,7 +155,7 @@ class _EmberScreenState extends State<EmberScreen>
     _say('She calms down.');
   }
 
-  void _handleInput(String text) {
+  void _handleInput(String text) async {
     if (text.isEmpty) return;
     if (_engine.isDead) {
       if (_engine.rekindle()) {
@@ -161,7 +169,11 @@ class _EmberScreenState extends State<EmberScreen>
     _engine.energy = clampD(_engine.energy + 0.03, 0.0, 1.0);
     _engine.warmth = clampD(_engine.warmth + 0.02, 0.0, 1.0);
     _engine.save();
-    _say('She listens.');
+    
+    final ai = Provider.of<AIManager>(context, listen: false);
+    final mood = _engine.mood;
+    final response = await ai.generateFallbackResponse(mood, text);
+    _say(response);
   }
 
   double _moodVal() {
@@ -220,7 +232,9 @@ class _EmberScreenState extends State<EmberScreen>
             PillButton(label: 'cool', onTap: _onCool),
             PillButton(label: 'soothe', onTap: _onSoothe),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          const AIDownloadButton(),
+          const SizedBox(height: 6),
           Container(decoration: BoxDecoration(color: const Color(0xFF140C1C),
             borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFF2A1838))),
             padding: const EdgeInsets.symmetric(horizontal: 20),
