@@ -5,61 +5,46 @@ class SpeechBubble extends StatelessWidget {
   const SpeechBubble({super.key, required this.text});
 
   @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CustomPaint(size: const Size(10, 16), painter: _TailPainter()),
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E1428),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF2A1838)),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 4))
-                ],
-              ),
-              child: Text(
-                text,
-                style: const TextStyle(
-                  color: Color(0xFFE0D0E0),
-                  fontSize: 13,
-                  height: 1.4,
-                  fontFamily: 'monospace',
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 190),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xE60B2230),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0x88A8ECFF), width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x3300C8FF),
+            blurRadius: 14,
+            spreadRadius: 1,
           ),
         ],
-      );
-}
-
-class _TailPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF1E1428)
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.width, 0)
-        ..lineTo(0, size.height / 2)
-        ..lineTo(size.width, size.height)
-        ..close(),
-      paint,
+      ),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Color(0xFFE6F8FF),
+          fontSize: 13,
+          height: 1.35,
+          fontFamily: 'monospace',
+        ),
+      ),
     );
   }
-
-  @override
-  bool shouldRepaint(_) => false;
 }
 
 class Meter extends StatelessWidget {
   final String label;
   final double value;
   final Color color;
-  const Meter({super.key, required this.label, required this.value, required this.color});
+  const Meter({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) => Row(children: [
@@ -70,7 +55,7 @@ class Meter extends StatelessWidget {
             child: Text(
               label,
               style: const TextStyle(
-                color: Color(0xFF7A6878),
+                color: Color(0xFF7FB6CC),
                 fontSize: 14,
                 letterSpacing: 0.8,
                 fontFamily: 'monospace',
@@ -83,8 +68,9 @@ class Meter extends StatelessWidget {
           child: Container(
             height: 8,
             decoration: BoxDecoration(
-              color: const Color(0xFF1A1024),
+              color: const Color(0xFF0C1E2A),
               borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: const Color(0x332A6A84), width: 1),
             ),
             clipBehavior: Clip.antiAlias,
             child: Align(
@@ -110,14 +96,14 @@ class PillButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.transparent,
+            color: const Color(0x330B2230),
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: const Color(0xFF2A1838)),
+            border: Border.all(color: const Color(0xFF24506A)),
           ),
           child: Text(
             label,
             style: const TextStyle(
-              color: Color(0xFFB0A0C0),
+              color: Color(0xFFB9E6F5),
               fontSize: 13,
               letterSpacing: 1.0,
               fontFamily: 'monospace',
