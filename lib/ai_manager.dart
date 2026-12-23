@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_local_llm/flutter_local_llm.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 
@@ -9,7 +8,6 @@ class AIManager extends ChangeNotifier {
   bool _isDownloading = false;
   double _downloadProgress = 0.0;
   String? _error;
-  LocalLLM? _llm;
 
   bool get isAvailable => _isAvailable;
   bool get isDownloading => _isDownloading;
@@ -41,7 +39,8 @@ class AIManager extends ChangeNotifier {
       final file = File(path);
 
       if (await file.exists()) {
-        await initModel();
+        _isAvailable = true;
+        notifyListeners();
         return;
       }
 
@@ -62,7 +61,7 @@ class AIManager extends ChangeNotifier {
       }
 
       await file.writeAsBytes(bytes);
-      await initModel();
+      _isAvailable = true;
     } catch (e) {
       _error = e.toString();
     } finally {
@@ -71,33 +70,39 @@ class AIManager extends ChangeNotifier {
     }
   }
 
-  Future<void> initModel() async {
-    final path = await _getModelPath();
-    if (!File(path).existsSync()) return;
+  Future<String> generateFallbackResponse(String mood, String userInput) async {
+    // Scripted responses — ALWAYS works, no AI needed
+    await Future.delayed(const Duration(milliseconds: 600));
+    
+    final responses = {
+      "happy": [
+        "I like being here with you. 💛",
+        "You feel warm today.",
+        "Everything feels gentle right now."
+      ],
+      "neutral": [
+        "I'm here. ✨",
+        "You're thinking, I can tell.",
+        "It's quiet, isn't it?"
+      ],
+      "sad": [
+        "It's okay to feel this way. 💜",
+        "I'll sit with you a while.",
+        "Rest now. I'm not going anywhere."
+      ],
+      "sleepy": [
+        "Getting soft... zzz",
+        "The world feels slow today.",
+        "Close your eyes. I'll keep watch."
+      ],
+      "playful": [
+        "You're fun! ✨",
+        "Flicker flicker! 🔥",
+        "Hehe, you make me glow brighter!"
+      ]
+    };
 
-    _llm = LocalLLM();
-    await _llm!.loadModel(path: path);
-    _isAvailable = true;
-    notifyListeners();
-  }
-
-  Future<String> generateResponse(String mood, String userInput) async {
-    if (_llm == null || !_isAvailable) return "";
-
-    final prompt = """<|system|>
-You are Ember — a quiet, gentle little flame. You speak softly, briefly, and with warmth.
-You are curious, sensitive, and a little shy. Keep answers short — 1 or 2 gentle sentences.
-Current mood: $mood
-</s>
-<|user|>$userInput</s>
-<|assistant|>""";
-
-    return await _llm!.generate(prompt, maxTokens: 80, temperature: 0.7);
-  }
-
-  @override
-  void dispose() {
-    _llm?.unload();
-    super.dispose();
+    final list = responses[mood] ?? responses["neutral"]!;
+    return (list..shuffle()).first;
   }
 }
