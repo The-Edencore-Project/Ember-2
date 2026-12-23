@@ -110,11 +110,18 @@ class _EmberScreenState extends State<EmberScreen>
     else _say("She's here.");
   }
 
-  void _tryWake() => _engine.isDead ? _say('Type to spark her.') : null;
+  void _tryWake() { if (_engine.isDead) _say('Type to spark her.'); }
+
   void _onFeed() {
     if (_engine.isDead) { _tryWake(); return; }
-    _engine.energy >= 1.0 ? _say('She is already full.') : (_engine.feed(), _say('Ember flares up.'));
+    if (_engine.energy >= 1.0) {
+      _say('She is already full.');
+    } else {
+      _engine.feed();
+      _say('Ember flares up.');
+    }
   }
+
   void _onWarm() {
     if (_engine.isDead) { _tryWake(); return; }
     _engine.warm();
@@ -123,19 +130,31 @@ class _EmberScreenState extends State<EmberScreen>
     else if (_engine.memoryGrudge > 0.4) _say("She flinches. She hasn't forgiven you.");
     else _say('She glows warmer.');
   }
+
   void _onCool() {
     if (_engine.isDead) { _tryWake(); return; }
     _engine.cool();
-    _engine.memoryUserRhythm == 'frantic' ? _say('Breathe. We can slow down.') : _say('She exhales.');
+    if (_engine.memoryUserRhythm == 'frantic') {
+      _say('Breathe. We can slow down.');
+    } else {
+      _say('She exhales.');
+    }
   }
+
   void _onSoothe() {
     if (_engine.isDead) { _tryWake(); return; }
-    _engine.soothe(); _say('She calms down.');
+    _engine.soothe();
+    _say('She calms down.');
   }
+
   void _handleInput(String text) {
     if (text.isEmpty) return;
     if (_engine.isDead) {
-      _engine.rekindle() ? _say('A spark catches.') : _say('The light is gone.');
+      if (_engine.rekindle()) {
+        _say('A spark catches.');
+      } else {
+        _say('The light is gone.');
+      }
       return;
     }
     _engine.registerTap();
@@ -144,14 +163,22 @@ class _EmberScreenState extends State<EmberScreen>
     _engine.save();
     _say('She listens.');
   }
-  double _moodVal() => switch(_engine.mood) {
-    'sad' || 'sleepy' => 0.2, 'anxious' || 'overheated' => 0.1, 'terrified' => 0.05, 'playful' => 0.9, _ => 0.5
-  };
+
+  double _moodVal() {
+    switch(_engine.mood) {
+      case 'sad': case 'sleepy': return 0.2;
+      case 'anxious': case 'overheated': return 0.1;
+      case 'terrified': return 0.05;
+      case 'playful': return 0.9;
+      default: return 0.5;
+    }
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.paused || s == AppLifecycleState.inactive) _engine.save();
   }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
