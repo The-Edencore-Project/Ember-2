@@ -163,4 +163,24 @@ class AIManager extends ChangeNotifier {
   }
 
   String _touchLine(EmberState s) {
-    if (
+    if (s.grudge > 0.5) return "don't.";
+    if (s.energy < 0.15) return "...";
+    if (s.mood == 'playful') return "again.";
+    if (s.mood == 'sad') return "...";
+    if (s.mood == 'sleepy') return "mm.";
+    return "...";
+  }
+
+  String _warmLine(EmberState s) {
+    if (s.grudge > 0.5) return "don't.";
+    if (s.userRhythm == 'frantic') return "too fast.";
+    if (s.mood == 'terrified') return "clings.";
+    return "warmer.";
+  }
+
+  String _starvingLine(EmberState s) {
+    if (s.energy < 0.06) return "fading.";
+    if (s.energy < 0.1) return "hungry.";
+    return "dim.";
+  }
+}
