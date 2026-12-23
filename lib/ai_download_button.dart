@@ -13,25 +13,19 @@ class AIDownloadButton extends StatelessWidget {
 
         if (ai.isDownloading) {
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  "Downloading her voice…",
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  "Voice pack (offline LLM)",
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: ai.downloadProgress > 0 ? ai.downloadProgress : null,
-                  borderRadius: BorderRadius.circular(6),
-                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(value: ai.downloadProgress > 0 ? ai.downloadProgress : null),
                 if (ai.error != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    ai.error!,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 11),
-                  ),
+                  const SizedBox(height: 4),
+                  Text(ai.error!, style: const TextStyle(color: Colors.redAccent, fontSize: 10)),
                 ],
               ],
             ),
@@ -39,14 +33,15 @@ class AIDownloadButton extends StatelessWidget {
         }
 
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: TextButton.icon(
             onPressed: ai.downloadModel,
-            icon: const Icon(Icons.download_for_offline_outlined, size: 18),
-            label: const Text("Give Ember a voice"),
+            icon: const Icon(Icons.download_for_offline_outlined, size: 16),
+            label: const Text("Give her a voice", style: TextStyle(fontSize: 12)),
             style: TextButton.styleFrom(
-              foregroundColor: Colors.white60,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              foregroundColor: Colors.white54,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
           ),
         );
