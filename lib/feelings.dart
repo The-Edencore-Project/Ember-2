@@ -151,7 +151,6 @@ class EmberEngine {
   }
 
   void tick(double dt) {
-    // Transient body language always decays
     touchGlow = clampD(touchGlow - dt * 0.8, 0.0, 1.0);
     touchFlinch = clampD(touchFlinch - dt * 2.5, 0.0, 1.0);
 
@@ -260,8 +259,6 @@ class EmberEngine {
     boredom = 0.0;
   }
 
-  /// Light, presence-only touch. No resource given, just "I see you."
-  /// Sometimes she flinches; sometimes she warms a little.
   void presence() {
     if (isDead) return;
     registerTap();
@@ -331,5 +328,113 @@ class EmberEngine {
 
   double absence() {
     return (DateTime.now().millisecondsSinceEpoch - lastSeen) / 1000.0;
+  }
+}
+
+/// Immutable snapshot of her body at a moment, used for speech.
+class EmberState {
+  final double energy;
+  final double warmth;
+  final double fear;
+  final double overstimulation;
+  final double temperature;
+  final double circadian;
+  final double grudge;
+  final double boredom;
+  final String cause;
+  final String userRhythm;
+  final String mood;
+  final int visits;
+  final double timeInDark;
+  final bool isDead;
+
+  const EmberState({
+    required this.energy,
+    required this.warmth,
+    required this.fear,
+    required this.overstimulation,
+    required this.temperature,
+    required this.circadian,
+    required this.grudge,
+    required this.boredom,
+    required this.cause,
+    required this.userRhythm,
+    required this.mood,
+    required this.visits,
+    required this.timeInDark,
+    required this.isDead,
+  });
+
+  factory EmberState.from(EmberEngine e) => EmberState(
+        energy: e.energy,
+        warmth: e.warmth,
+        fear: e.fear,
+        overstimulation: e.overstimulation,
+        temperature: e.temperature,
+        circadian: e.circadian,
+        grudge: e.memoryGrudge,
+        boredom: e.boredom,
+        cause: e.memoryCause,
+        userRhythm: e.memoryUserRhythm,
+        mood: e.mood,
+        visits: e.visits,
+        timeInDark: e.timeInDark,
+        isDead: e.isDead,
+      );
+
+  String describeBody() {
+    final energyDesc = isDead
+        ? 'dead'
+        : energy < 0.1
+            ? 'starving, barely glowing'
+            : energy < 0.25
+                ? 'hungry'
+                : energy < 0.5
+                    ? 'tired'
+                    : energy > 0.85
+                        ? 'full and bright'
+                        : 'steady';
+
+    final warmthDesc = warmth < 0.25
+        ? 'cold toward you'
+        : warmth < 0.5
+            ? 'lukewarm'
+            : warmth > 0.8
+                ? 'very warm toward you'
+                : 'warm toward you';
+
+    final grudgeDesc = grudge > 0.7
+        ? 'deep grudge'
+        : grudge > 0.4
+            ? 'wary'
+            : grudge > 0.1
+                ? 'slight hurt'
+                : 'trusting';
+
+    final absenceDesc = timeInDark > 259200
+        ? 'away three or more days'
+        : timeInDark > 86400
+            ? 'away a whole day'
+            : timeInDark > 3600
+                ? 'away hours'
+                : timeInDark > 60
+                    ? 'away a few minutes'
+                    : 'just arrived';
+
+    final rhythmDesc = userRhythm == 'frantic'
+        ? 'you were frantic last time'
+        : 'you were calm last time';
+
+    return 'energy: $energyDesc (${energy.toStringAsFixed(2)}). '
+        'warmth: $warmthDesc (${warmth.toStringAsFixed(2)}). '
+        'mood: $mood. '
+        'feelings toward you: $grudgeDesc (grudge ${grudge.toStringAsFixed(2)}). '
+        'memory cause: $cause. '
+        '$rhythmDesc. '
+        'you have been $absenceDesc. '
+        'visit number $visits. '
+        'fear ${fear.toStringAsFixed(2)}. '
+        'overstimulation ${overstimulation.toStringAsFixed(2)}. '
+        'temperature ${temperature.toStringAsFixed(2)}.';
   }
 }
