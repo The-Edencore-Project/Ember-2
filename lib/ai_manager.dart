@@ -18,8 +18,9 @@ class AIManager extends ChangeNotifier {
   static const String _model = "TinyLlama/TinyLlama-1.1B-Chat-v1.0";
 
   void setApiKey(String key) {
-    _apiKey = key.trim();
-    _isEnabled = _apiKey.isNotEmpty;
+    final k = key.trim();
+    _apiKey = k;
+    _isEnabled = k.isNotEmpty;
     _error = null;
     notifyListeners();
   }
