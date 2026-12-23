@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'feelings.dart';
 import 'face.dart';
 import 'ui_components.dart';
+import 'ocean.dart';
 import 'ai_manager.dart';
 import 'ai_settings.dart';
 
@@ -24,7 +25,7 @@ class EmberApp extends StatelessWidget {
         title: 'Ember',
         debugShowCheckedModeBanner: false,
         theme: ThemeData.dark().copyWith(
-          scaffoldBackgroundColor: const Color(0xFF0A0208),
+          scaffoldBackgroundColor: const Color(0xFF04070F),
         ),
         home: const EmberScreen(),
       );
@@ -34,6 +35,19 @@ class EmberScreen extends StatefulWidget {
   const EmberScreen({super.key});
   @override
   State<EmberScreen> createState() => _EmberScreenState();
+}
+
+class _SpeechBubbleData {
+  String text;
+  final double spawnTime;
+  final double dx;
+  final double drift;
+  _SpeechBubbleData({
+    required this.text,
+    required this.spawnTime,
+    required this.dx,
+    required this.drift,
+  });
 }
 
 class _EmberScreenState extends State<EmberScreen>
@@ -51,9 +65,8 @@ class _EmberScreenState extends State<EmberScreen>
   double _returnGrace = 0.0;
   double _murmurCooldown = 0.0;
   double _starveCooldown = 0.0;
-  Timer? _batteryTimer, _greetTimer, _voiceTimer, _ambientTimer;
-  String _voiceText = '';
-  bool _voiceVisible = false;
+  Timer? _batteryTimer, _greetTimer, _ambientTimer;
+  final List<_SpeechBubbleData> _bubbles = [];
   Offset? _touchPos;
 
   @override
@@ -98,6 +111,9 @@ class _EmberScreenState extends State<EmberScreen>
     } catch (_) {}
   }
 
+  bool get _recentSpeech =>
+      _bubbles.isNotEmpty && (_time - _bubbles.last.spawnTime) < 1.2;
+
   void _onTick(Duration elapsed) {
     final rawDt = (elapsed - _lastElapsed).inMicroseconds / 1000000.0;
     _lastElapsed = elapsed;
@@ -107,7 +123,7 @@ class _EmberScreenState extends State<EmberScreen>
     final wasDead = _engine.isDead;
     _engine.tick(dt);
     if (_engine.isDead && !wasDead) {
-      _say('gone.');
+      _speak('death');
       if (mounted) setState(() {});
       return;
     }
@@ -116,9 +132,11 @@ class _EmberScreenState extends State<EmberScreen>
     if (_murmurCooldown > 0) _murmurCooldown -= dt;
     if (_starveCooldown > 0) _starveCooldown -= dt;
 
+    _bubbles.removeWhere((b) => _time - b.spawnTime > 6.2);
+
     if (!_engine.isDead &&
         _engine.energy < 0.1 &&
-        !_voiceVisible &&
+        !_recentSpeech &&
         _starveCooldown <= 0) {
       _starveCooldown = 90.0;
       _speak('starving');
@@ -129,16 +147,6 @@ class _EmberScreenState extends State<EmberScreen>
       _saveCounter = 0.0;
       _engine.save();
     }
-    if (mounted) setState(() {});
-  }
-
-  void _say(String text, {int seconds = 4}) {
-    _voiceText = text;
-    _voiceVisible = true;
-    _voiceTimer?.cancel();
-    _voiceTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted) setState(() => _voiceVisible = false);
-    });
     if (mounted) setState(() {});
   }
 
@@ -160,26 +168,27 @@ class _EmberScreenState extends State<EmberScreen>
 
   Future<void> _speak(String trigger, {EmberState? state}) async {
     final s = state ?? EmberState.from(_engine);
-    final fallback = _ai.fallbackFor(s, trigger);
-    final brokenFallback = _broken(fallback);
-    final seconds = trigger == 'return' ? 6 : 4;
-    _say(brokenFallback, seconds: seconds);
+    final rawFallback = _ai.fallbackFor(s, trigger);
+    final bubble = _SpeechBubbleData(
+      text: _broken(rawFallback),
+      spawnTime: _time,
+      dx: (_rng.nextDouble() - 0.5) * 60,
+      drift: (_rng.nextDouble() - 0.5) * 24,
+    );
+    _bubbles.add(bubble);
+    if (_bubbles.length > 5) _bubbles.removeAt(0);
+    if (mounted) setState(() {});
 
     if (!_ai.isEnabled || s.isDead) return;
-    if (trigger == 'death' || trigger == 'rekindle') return;
+    if (trigger == 'death') return;
 
     try {
       final aiText = await _ai.think(s, trigger);
       if (!mounted) return;
-      if (aiText == fallback) return;
-      final brokenAi = _broken(aiText);
-      if (!_voiceVisible) return;
-      if (brokenAi == _voiceText) return;
-      setState(() => _voiceText = brokenAi);
-      _voiceTimer?.cancel();
-      _voiceTimer = Timer(const Duration(seconds: 4), () {
-        if (mounted) setState(() => _voiceVisible = false);
-      });
+      if (!_bubbles.contains(bubble)) return;
+      final broken = _broken(aiText);
+      if (broken.isEmpty) return;
+      setState(() => bubble.text = broken);
     } catch (_) {}
   }
 
@@ -193,16 +202,15 @@ class _EmberScreenState extends State<EmberScreen>
 
   void _maybeMurmur() {
     if (_engine.isDead) return;
-    if (_voiceVisible) return;
     if (_returnGrace > 0) return;
+    if (_recentSpeech) return;
     if (_engine.tapRhythm > 0.4) return;
-    if (_engine.boredom < 0.4) return;
+    if (_engine.boredom < 0.35) return;
     if (_murmurCooldown > 0) return;
-
     if (_engine.memoryGrudge > 0.6 && _engine.mood == 'sad') return;
 
-    if (_rng.nextDouble() < 0.4) {
-      _murmurCooldown = 60.0;
+    if (_rng.nextDouble() < 0.45) {
+      _murmurCooldown = 55.0;
       _speak('bored');
     }
   }
@@ -218,13 +226,13 @@ class _EmberScreenState extends State<EmberScreen>
       final local = box.globalToLocal(d.globalPosition);
       final nx = (local.dx / box.size.width).clamp(0.0, 1.0);
       final ny = (local.dy / box.size.height).clamp(0.0, 1.0);
-      _touchPos = Offset(nx, ny);
+      _touchPos = Offset(nx.toDouble(), ny.toDouble());
     }
 
     _engine.presence();
     _returnGrace = 2.0;
 
-    if (!_voiceVisible && _rng.nextDouble() < 0.5) {
+    if (!_recentSpeech && _rng.nextDouble() < 0.55) {
       _speak('touch');
     }
     if (mounted) setState(() {});
@@ -232,7 +240,7 @@ class _EmberScreenState extends State<EmberScreen>
 
   void _tryRekindle() {
     if (_engine.rekindle()) {
-      _say(_broken('a spark catches.'));
+      _speak('rekindle');
     }
   }
 
@@ -293,6 +301,26 @@ class _EmberScreenState extends State<EmberScreen>
     }
   }
 
+  Widget _buildBubble(_SpeechBubbleData b) {
+    final age = _time - b.spawnTime;
+    final p = (age / 6.2).clamp(0.0, 1.0).toDouble();
+    final rise = -36.0 - p * 165.0;
+    final x = b.dx + sin(age * 1.3) * 7.0 + b.drift * p;
+    final opacity = p < 0.12
+        ? (p / 0.12)
+        : (p > 0.72 ? ((1.0 - p) / 0.28) : 1.0);
+
+    return IgnorePointer(
+      child: Transform.translate(
+        offset: Offset(x, rise),
+        child: Opacity(
+          opacity: opacity.clamp(0.0, 1.0).toDouble(),
+          child: SpeechBubble(text: b.text),
+        ),
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.paused || s == AppLifecycleState.inactive) {
@@ -306,7 +334,6 @@ class _EmberScreenState extends State<EmberScreen>
     _ticker.dispose();
     _batteryTimer?.cancel();
     _greetTimer?.cancel();
-    _voiceTimer?.cancel();
     _ambientTimer?.cancel();
     _engine.save();
     super.dispose();
@@ -319,11 +346,12 @@ class _EmberScreenState extends State<EmberScreen>
     final mood = _moodVal();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0208),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Padding(
+      backgroundColor: const Color(0xFF04070F),
+      body: Stack(
+        children: [
+          Positioned.fill(child: OceanBackground(time: _time)),
+          SafeArea(
+            child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Column(
                 children: [
@@ -333,64 +361,66 @@ class _EmberScreenState extends State<EmberScreen>
                       onTapDown: _onTouch,
                       behavior: HitTestBehavior.opaque,
                       child: Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          clipBehavior: Clip.none,
                           children: [
-                            Flexible(
-                              flex: 3,
-                              child: FittedBox(
-                                fit: BoxFit.contain,
-                                child: SizedBox(
-                                  key: _faceKey,
-                                  width: 170,
-                                  height: 255,
-                                  child: EmberFace(
-                                    engine: _engine,
-                                    time: _time,
-                                    touchGlow: _engine.touchGlow,
-                                    touchFlinch: _engine.touchFlinch,
-                                    touchPos: _touchPos,
-                                  ),
+                            FittedBox(
+                              fit: BoxFit.contain,
+                              child: SizedBox(
+                                key: _faceKey,
+                                width: 200,
+                                height: 210,
+                                child: EmberFace(
+                                  engine: _engine,
+                                  time: _time,
+                                  touchGlow: _engine.touchGlow,
+                                  touchFlinch: _engine.touchFlinch,
+                                  touchPos: _touchPos,
                                 ),
                               ),
                             ),
-                            if (_voiceVisible && _voiceText.isNotEmpty) ...[
-                              const SizedBox(width: 10),
-                              Flexible(
-                                flex: 4,
-                                child: SpeechBubble(text: _voiceText),
-                              ),
-                            ],
+                            ..._bubbles.map(_buildBubble),
                           ],
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Meter(
-                        label: 'energy',
-                        value: energy,
-                        color: const Color(0xFF80FFE0),
-                      ),
-                      const SizedBox(height: 8),
-                      Meter(
-                        label: 'warmth',
-                        value: warmth,
-                        color: const Color(0xFFFFB060),
-                      ),
-                      const SizedBox(height: 8),
-                      Meter(
-                        label: 'mood',
-                        value: mood,
-                        color: const Color(0xFFC0A0FF),
-                      ),
-                    ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0x5504121C),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0x332E7C9A)),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Meter(
+                          label: 'energy',
+                          value: energy,
+                          color: const Color(0xFF80FFE0),
+                        ),
+                        const SizedBox(height: 8),
+                        Meter(
+                          label: 'warmth',
+                          value: warmth,
+                          color: const Color(0xFFFFB060),
+                        ),
+                        const SizedBox(height: 8),
+                        Meter(
+                          label: 'mood',
+                          value: mood,
+                          color: const Color(0xFFC0A0FF),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -403,17 +433,22 @@ class _EmberScreenState extends State<EmberScreen>
                       PillButton(label: 'soothe', onTap: _onSoothe),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                 ],
               ),
             ),
-            const Positioned(
-              top: 4,
-              right: 4,
-              child: AISettingsButton(),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: AISettingsButton(),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
