@@ -8,7 +8,7 @@ import 'feelings.dart';
 import 'face.dart';
 import 'ui_components.dart';
 import 'ai_manager.dart';
-import 'ai_download_button.dart';
+import 'ai_settings.dart';
 
 void main() => runApp(
   ChangeNotifierProvider(
@@ -169,11 +169,11 @@ class _EmberScreenState extends State<EmberScreen>
     _engine.energy = clampD(_engine.energy + 0.03, 0.0, 1.0);
     _engine.warmth = clampD(_engine.warmth + 0.02, 0.0, 1.0);
     _engine.save();
-    
+
     final ai = Provider.of<AIManager>(context, listen: false);
-    final mood = _engine.mood;
-    final response = await ai.generateFallbackResponse(mood, text);
+    final response = await ai.generateResponse(_engine.mood, text);
     _say(response);
+    _inputController.clear();
   }
 
   double _moodVal() {
@@ -206,47 +206,48 @@ class _EmberScreenState extends State<EmberScreen>
     final mood = _moodVal();
     return Scaffold(
       backgroundColor: const Color(0xFF0A0208),
-      body: SafeArea(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Column(children: [
-          Expanded(flex: 6, child: Center(child: Row(mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Flexible(flex: 3, child: FittedBox(fit: BoxFit.contain,
-                child: SizedBox(width: 150, height: 225, child: EmberFace(engine: _engine, time: _time)))),
-              if (_voiceVisible && _voiceText.isNotEmpty) ...[
-                const SizedBox(width: 10),
-                Flexible(flex: 4, child: SpeechBubble(text: _voiceText)),
-              ],
-            ]))),
-          const SizedBox(height: 8),
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            Meter(label: 'energy', value: energy, color: const Color(0xFF80FFE0)),
-            const SizedBox(height: 10),
-            Meter(label: 'warmth', value: warmth, color: const Color(0xFFFFB060)),
-            const SizedBox(height: 10),
-            Meter(label: 'mood', value: mood, color: const Color(0xFFC0A0FF)),
-          ]),
-          const Spacer(flex: 2),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            PillButton(label: 'feed', onTap: _onFeed),
-            PillButton(label: 'warm', onTap: _onWarm),
-            PillButton(label: 'cool', onTap: _onCool),
-            PillButton(label: 'soothe', onTap: _onSoothe),
-          ]),
-          const SizedBox(height: 10),
-          const AIDownloadButton(),
-          const SizedBox(height: 6),
-          Container(decoration: BoxDecoration(color: const Color(0xFF140C1C),
-            borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFF2A1838))),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(controller: _inputController,
-              style: const TextStyle(color: Color(0xFFE0D0E0), fontSize: 15, fontFamily: 'monospace'),
-              decoration: const InputDecoration(hintText: 'Type to Ember...',
-                hintStyle: TextStyle(color: Color(0xFF7A6878), fontSize: 15, fontFamily: 'monospace'),
-                border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 12)),
-              onSubmitted: (v) { _handleInput(v.trim()); _inputController.clear(); },
-            ),
-          ),
-        ]))),
-    );
-  }
-}
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Column(
+            children: [
+              Expanded(
+                flex: 6,
+                child: Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        flex: 3,
+                        child: FittedBox(
+                          fit: BoxFit.contain,
+                          child: SizedBox(
+                            width: 150,
+                            height: 225,
+                            child: EmberFace(engine: _engine, time: _time),
+                          ),
+                        ),
+                      ),
+                      if (_voiceVisible && _voiceText.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        Flexible(flex: 4, child: SpeechBubble(text: _voiceText)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Meter(label: 'energy', value: energy, color: const Color(0xFF80FFE0)),
+                  const SizedBox(height: 10),
+                  Meter(label: 'warmth', value: warmth, color: const Color(0xFFFFB060)),
+                  const SizedBox(height: 10),
+                  Meter(label: 'mood', value: mood, color: const Color(0xFFC0A0FF)),
+                ],
+              ),
+              const Spacer(flex: 2),
+              Row(
+                mainAxisAlignment
