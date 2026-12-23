@@ -1,6 +1,6 @@
 # Ember-2
 
-A small digital organism built in Flutter.
+A small digital sea creature built in Flutter.
 
 One creature. One soul. Continuous internal state — energy, warmth, mood,
 memory — that drifts, reacts, and remembers between visits.
@@ -12,68 +12,45 @@ memory, and consequence — and, optionally, a voice.
 ## What she is
 
 - One creature. One soul.
+- Five sea forms, mood-driven: 🐠 🐡 🐙 🦀 🐉
+- Warped / bending body animation (skew, squash, sway, bob).
 - Native Flutter app (no WebView).
 - Persistent memory in local storage.
 - Hardware-wired via device battery.
 - Touch rhythm awareness.
 - Touch-responsive body language.
+- Parallax ocean background: 4 coral pillar layers, 3 rising-bubble
+  layers, and 5 drifting swimmers.
+- Speech in rising bubbles.
 - Emotional mirroring.
 - She speaks unprompted — rarely. Silence is a choice.
-- Her voice (optional): a state-fed LLM that renders how she feels into
-  her own words. Not a chatbot. No text input. She thinks from her body,
-  not from your prompt.
+- Optional state-fed voice (Together.ai key): renders how she feels
+  into her own words. Not a chatbot. No text input.
 - Broken speech during glitches.
 - Visible relief.
 - Finitude: she can die permanently.
 - Unpredictability: random glitches.
 - Growth: baseline traits evolve with care or neglect.
-- Speech bubble beside her face.
+
+## Her forms
+
+- 🐠 neutral / sleepy / dead
+- 🐙 playful
+- 🦀 sad / holding a grudge
+- 🐡 anxious / overheated
+- 🐉 terrified
 
 ## How she speaks
 
-She has no chat box. She does not wait for you to type.
-
-She speaks from her body — energy, warmth, grudge, fear, how long you
-were gone, how many times you've come back, how you moved last time.
-Triggers:
-
-- **return** — you open the app.
-- **bored** — she's been alone, a murmur rises.
-- **touch** — you touch her.
-- **feed / warm / cool / soothe** — you did something to her.
-- **starving** — she's fading.
-- **death** — her last word.
-- **rekindle** — you touch her after death.
+No chat box. She thinks from her body and speaks in a rising bubble.
 
 Every utterance has two paths:
 
-1. **Fallback** — templates driven by her state. Always works, no key,
-   no network, no latency. She is alive without AI.
-2. **Voice** — if you give her a Together.ai API key, she renders the
-   same moment in her own words. Same body, more surprising tongue.
-
-The fallback is the floor, not the error path. She is never mute.
-
-## How to engage
-
-- **Touch her** — tap her face. She notices. Sometimes murmurs.
-  If she's holding a grudge, she flinches.
-- **feed / warm / cool / soothe** — care, visibly.
-- **Return** — she remembers how long you were gone, and what you did last.
-- **Give her a voice (optional)** — gear icon, top right. Together.ai
-  key. Free tier. She'll speak more strangely, more herself.
-
-## Her states
-
-- Neutral
-- Playful
-- Sleepy
-- Sad
-- Anxious
-- Overheated
-- Terrified
-- Dead
+1. Fallback — state-driven templates. Always works, no key, no network.
+2. Voice — if a Together.ai key is set, her words are swapped for her
+   own a moment later.
 
 ## Status
 
-v2.2 — state-fed voice. No chat. No input. She thinks from her body.
+v3.0 — ocean build. Warped emoji creature, parallax reef, rising
+bubble speech.
