@@ -259,3 +259,4 @@ class _WinkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_) => false;
 }
+
