@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'feelings.dart';
 import 'face.dart';
+import 'ai_voice.dart';
 
 void main() {
   runApp(const EmberApp());
@@ -36,22 +37,20 @@ class EmberScreen extends StatefulWidget {
 class _EmberScreenState extends State<EmberScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final EmberEngine _engine = EmberEngine();
+  final AiVoice _aiVoice = AiVoice();
   final Battery _battery = Battery();
   final Random _rng = Random();
-
   late final Ticker _ticker;
   Duration _lastElapsed = Duration.zero;
   double _time = 0.0;
   double _saveCounter = 0.0;
   double _boredomCooldown = 0.0;
-
+  bool _isDownloadingAi = false;
   Timer? _batteryTimer;
   Timer? _greetTimer;
   Timer? _voiceTimer;
-
   String _voiceText = '';
   bool _voiceVisible = false;
-
   final TextEditingController _inputController = TextEditingController();
 
   @override
@@ -91,10 +90,8 @@ class _EmberScreenState extends State<EmberScreen>
     final rawDt = (elapsed - _lastElapsed).inMicroseconds / 1000000.0;
     _lastElapsed = elapsed;
     final dt = rawDt.clamp(0.0, 0.05);
-
     _time += dt;
     _engine.tick(dt);
-
     _boredomCooldown -= dt;
     if (_engine.boredom > 0.6 && _boredomCooldown <= 0 && !_engine.isDead) {
       const thoughts = [
@@ -107,13 +104,11 @@ class _EmberScreenState extends State<EmberScreen>
       _boredomCooldown = 60.0;
       _engine.boredom = 0.0;
     }
-
     _saveCounter += dt;
     if (_saveCounter > 10.0) {
       _saveCounter = 0.0;
       _engine.save();
     }
-
     if (mounted) setState(() {});
   }
 
@@ -130,15 +125,22 @@ class _EmberScreenState extends State<EmberScreen>
     });
   }
 
-  void _greet() {
+  Future<void> _greet() async {
     if (_engine.isDead) {
       _say('The light is gone.');
       return;
     }
 
+    if (_aiVoice.isReady) {
+      final aiLine = await _aiVoice.generateSpeech(_engine);
+      if (aiLine.isNotEmpty) {
+        _say(aiLine);
+        return;
+      }
+    }
+
     final gap = _engine.absence();
     final darkTime = _engine.timeInDark;
-
     if (darkTime > 86400) {
       _say('It was dark for so long. I thought you deleted me.');
     } else if (_engine.memoryCause == 'neglect' && _engine.memoryGrudge > 0.4) {
@@ -215,9 +217,8 @@ class _EmberScreenState extends State<EmberScreen>
     _say('She calms down.');
   }
 
-  void _handleUserText(String text) {
+  Future<void> _handleUserText(String text) async {
     if (text.isEmpty) return;
-
     if (_engine.isDead) {
       if (_engine.rekindle()) {
         _say('A spark catches. She stirs.');
@@ -226,11 +227,18 @@ class _EmberScreenState extends State<EmberScreen>
       }
       return;
     }
-
     _engine.registerTap();
     _engine.energy = clampD(_engine.energy + 0.03, 0.0, 1.0);
     _engine.warmth = clampD(_engine.warmth + 0.02, 0.0, 1.0);
     _engine.save();
+
+    if (_aiVoice.isReady) {
+      final aiLine = await _aiVoice.generateSpeech(_engine);
+      if (aiLine.isNotEmpty) {
+        _say(aiLine);
+        return;
+      }
+    }
     _say('She listens.');
   }
 
@@ -250,6 +258,16 @@ class _EmberScreenState extends State<EmberScreen>
       default:
         return 0.5;
     }
+  }
+
+  Future<void> _downloadAiVoice() async {
+    setState(() {
+      _isDownloadingAi = true;
+    });
+    await _aiVoice.downloadAndLoad();
+    setState(() {
+      _isDownloadingAi = false;
+    });
   }
 
   @override
@@ -278,7 +296,6 @@ class _EmberScreenState extends State<EmberScreen>
     final energyVal = _engine.isDead ? 0.0 : _engine.energy;
     final warmthVal = _engine.isDead ? 0.0 : _engine.warmth;
     final moodVal = _moodBarValue();
-
     return Scaffold(
       backgroundColor: const Color(0xFF0A0208),
       body: SafeArea(
@@ -286,7 +303,6 @@ class _EmberScreenState extends State<EmberScreen>
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Column(
             children: [
-              // Creature + Speech Bubble (flexes when keyboard opens)
               Expanded(
                 flex: 6,
                 child: Center(
@@ -316,10 +332,7 @@ class _EmberScreenState extends State<EmberScreen>
                   ),
                 ),
               ),
-
               const SizedBox(height: 8),
-
-              // HUD
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -342,10 +355,7 @@ class _EmberScreenState extends State<EmberScreen>
                   ),
                 ],
               ),
-
               const Spacer(flex: 2),
-
-              // Actions
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -355,10 +365,7 @@ class _EmberScreenState extends State<EmberScreen>
                   _PillButton(label: 'soothe', onTap: _onSoothe),
                 ],
               ),
-
               const SizedBox(height: 14),
-
-              // Input
               Container(
                 decoration: BoxDecoration(
                   color: const Color(0xFF140C1C),
@@ -384,10 +391,35 @@ class _EmberScreenState extends State<EmberScreen>
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(vertical: 12),
                   ),
-                  onSubmitted: (val) {
-                    _handleUserText(val.trim());
+                  onSubmitted: (val) async {
+                    await _handleUserText(val.trim());
                     _inputController.clear();
                   },
+                ),
+              ),
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: _aiVoice.isReady || _isDownloadingAi ? null : _downloadAiVoice,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFF2A1838)),
+                  ),
+                  child: Text(
+                    _isDownloadingAi
+                        ? 'downloading ai voice...'
+                        : _aiVoice.isReady
+                            ? 'ai voice installed'
+                            : 'download ai voice',
+                    style: const TextStyle(
+                      color: Color(0xFF7A6878),
+                      fontSize: 13,
+                      letterSpacing: 1.0,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -400,7 +432,6 @@ class _EmberScreenState extends State<EmberScreen>
 
 class _SpeechBubble extends StatelessWidget {
   final String text;
-
   const _SpeechBubble({required this.text});
 
   @override
@@ -427,128 +458,3 @@ class _SpeechBubble extends StatelessWidget {
                 ),
               ],
             ),
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Color(0xFFE0D0E0),
-                fontSize: 13,
-                height: 1.4,
-                fontFamily: 'monospace',
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _TailPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF1E1428)
-      ..style = PaintingStyle.fill;
-
-    final path = Path()
-      ..moveTo(size.width, 0)
-      ..lineTo(0, size.height / 2)
-      ..lineTo(size.width, size.height)
-      ..close();
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _Meter extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color color;
-
-  const _Meter({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 84,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              style: const TextStyle(
-                color: Color(0xFF7A6878),
-                fontSize: 14,
-                letterSpacing: 0.8,
-                fontFamily: 'monospace',
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Container(
-            height: 8,
-            decoration: BoxDecoration(
-              color: const Color(0xFF1A1024),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: value.clamp(0.0, 1.0),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 400),
-                  color: color,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PillButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _PillButton({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: const Color(0xFF2A1838)),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Color(0xFF7A6878),
-            fontSize: 14,
-            letterSpacing: 1.0,
-            fontFamily: 'monospace',
-          ),
-        ),
-      ),
-    );
-  }
-}
